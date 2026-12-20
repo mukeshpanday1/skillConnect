@@ -80,6 +80,8 @@ For production set `EXPO_PUBLIC_API_URL=https://api.yourdomain.com` when buildin
 
 The workbook and uploaded files are local files. Hosts with ephemeral filesystems can erase them on restart or redeploy; multiple service instances can overwrite each other's workbook. Use this Excel-backed version for local/single-server use only, and do not deploy it for real payments or sensitive user data without durable storage and a concurrency-safe database.
 
+For a Render demo, the Blueprint builds the web app, copies it into `backend/public`, and seeds sample providers and showcase posts before starting the API. For a manually configured service, use `backend` as the root directory, the Blueprint's build command, and `npm run seed && npm start` as the start command. Visitors can choose **Explore as guest** to browse profiles, rates, reviews and work photos without an account; messaging and hiring require sign-in. The landing and showcase photos load from Unsplash and require an internet connection. To try member features, sign in with `demo1@skillconnect.test` and `Password123`; `demo2@skillconnect.test` through `demo7@skillconnect.test` use the same password. These are public demo-only accounts. The free instance may lose its workbook, but the startup command seeds the sample data again when it starts.
+
 ## Notes and next steps
 
 - Platform fee is `PLATFORM_FEE_PERCENT` (default 10%) and is recorded on every booking (`platformFeeMinor`, `providerEarningMinor`).

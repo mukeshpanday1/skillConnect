@@ -8,8 +8,10 @@ import { User } from './types';
 interface AuthState {
   user: User | null;
   loading: boolean;
+  guestMode: boolean;
   login: (email: string, password: string) => Promise<void>;
   register: (input: { name: string; email: string; password: string; phone?: string; city?: string }) => Promise<{ devCode?: string }>;
+  continueAsGuest: () => void;
   logout: () => Promise<void>;
   setUser: (u: User) => void;
   refreshUser: () => Promise<void>;
@@ -21,6 +23,7 @@ const Ctx = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [guestMode, setGuestMode] = useState(false);
   const [devEmailCode, setDevEmailCode] = useState<string | null>(null);
 
   const startSession = useCallback(async (token: string, u: User) => {
@@ -28,6 +31,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await setStoredToken(token);
     connectSocket(token);
     setUser(u);
+    setGuestMode(false);
     registerForPush();
   }, []);
 
@@ -36,6 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setAuthToken(null);
     await setStoredToken(null);
     setUser(null);
+    setGuestMode(false);
   }, []);
 
   useEffect(() => {
@@ -63,8 +68,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => ({
       user,
       loading,
+      guestMode,
       devEmailCode,
       logout,
+      continueAsGuest: () => setGuestMode(true),
       setUser,
       login: async (email, password) => {
         const r = await api.post<{ token: string; user: User }>('/auth/login', { email, password });
@@ -81,7 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setUser(u);
       },
     }),
-    [user, loading, logout, startSession, devEmailCode]
+    [user, loading, guestMode, logout, startSession, devEmailCode]
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -1,13 +1,12 @@
 import { Router } from 'express';
 import { User, publicUser, privateUser } from '../models/User.js';
 import { Review } from '../models/Review.js';
-import { requireAuth } from '../middleware/auth.js';
+import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import { PLANS, CURRENCIES, STATUSES } from '../constants.js';
 import { HttpError, str, parseLatLng, toPoint } from '../utils.js';
 import { isValidObjectId, newObjectId } from '../store/excelStore.js';
 
 const router = Router();
-router.use(requireAuth);
 
 function cleanSkill(s) {
   const name = str(s?.name, 60);
@@ -32,9 +31,9 @@ function cleanSkill(s) {
   return out;
 }
 
-router.get('/me', (req, res) => res.json({ user: privateUser(req.user) }));
+router.get('/me', requireAuth, (req, res) => res.json({ user: privateUser(req.user) }));
 
-router.patch('/me', async (req, res) => {
+router.patch('/me', requireAuth, async (req, res) => {
   const u = req.user;
   const b = req.body;
   if (b.name !== undefined) {
@@ -66,23 +65,25 @@ router.patch('/me', async (req, res) => {
   res.json({ user: privateUser(u) });
 });
 
-router.put('/me/skills', async (req, res) => {
+router.put('/me/skills', requireAuth, async (req, res) => {
   if (!Array.isArray(req.body.skills) || req.body.skills.length > 15) throw new HttpError(400, 'Provide up to 15 skills');
   req.user.skills = req.body.skills.map(cleanSkill);
   await req.user.save();
   res.json({ user: privateUser(req.user) });
 });
 
-router.post('/me/push-token', async (req, res) => {
+router.post('/me/push-token', requireAuth, async (req, res) => {
   await User.updateOne({ _id: req.user._id }, { pushToken: str(req.body.token, 200) });
   res.json({ ok: true });
 });
 
-router.get('/:id', async (req, res) => {
+router.get('/:id', optionalAuth, async (req, res) => {
   if (!isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');
   const user = await User.findOne({ _id: req.params.id, isActive: true });
   if (!user) throw new HttpError(404, 'User not found');
-  res.json({ user: publicUser(user), isSelf: String(user._id) === String(req.user._id) });
+  const shaped = publicUser(user);
+  if (!req.user) shaped.coords = null;
+  res.json({ user: shaped, isSelf: Boolean(req.user && String(user._id) === String(req.user._id)) });
 });
 
 router.get('/:id/reviews', async (req, res) => {

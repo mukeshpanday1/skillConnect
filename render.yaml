@@ -4,8 +4,8 @@ services:
     runtime: node
     plan: free
     rootDir: backend
-    buildCommand: npm install
-    startCommand: node src/server.js
+    buildCommand: "npm install && cd ../app && npm install && npm run build:web && mkdir -p ../backend/public && cp -R dist/. ../backend/public/"
+    startCommand: "npm run seed && npm start"
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV

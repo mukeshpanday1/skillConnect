@@ -114,7 +114,7 @@ export default function ProfileScreen({ userIdOverride }: { userIdOverride?: str
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} />}
     >
       <View style={{ maxWidth: 680, width: '100%', alignSelf: 'center' }}>
-        <View style={{ backgroundColor: '#fff', padding: 16 }}>
+        <View style={{ backgroundColor: '#fff', padding: 18, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderWidth: 1, borderColor: colors.border }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Avatar uri={profile.avatar} name={profile.name} size={88} />
             <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-around' }}>
@@ -166,7 +166,7 @@ export default function ProfileScreen({ userIdOverride }: { userIdOverride?: str
                 <Button title="Edit profile" variant="outline" onPress={() => nav.navigate('EditProfile')} style={{ flex: 1, marginRight: 8 }} />
                 <Button title="Skills & prices" onPress={() => nav.navigate('SkillEditor')} style={{ flex: 1 }} />
               </>
-            ) : (
+            ) : me ? (
               <>
                 <Button
                   title={hireable ? 'Hire' : 'Not available'}
@@ -177,6 +177,13 @@ export default function ProfileScreen({ userIdOverride }: { userIdOverride?: str
                 />
                 <Button title="Message" variant="outline" icon="chatbubble-outline" onPress={() => nav.navigate('Chat', { userId: profile.id, name: profile.name })} style={{ flex: 1 }} />
               </>
+            ) : (
+              <View style={{ flex: 1, backgroundColor: '#f3f2ff', borderRadius: 16, padding: 14 }}>
+                <Text style={{ color: colors.text, fontWeight: '800', fontSize: 15 }}>Ready to work together?</Text>
+                <Text style={{ color: colors.muted, fontSize: 12, marginTop: 4, marginBottom: 12 }}>Create a free account to message or hire this provider.</Text>
+                <Button title="Create free account" icon="person-add-outline" onPress={() => nav.navigate('Register')} />
+                <Button title="Already a member? Sign in" variant="outline" onPress={() => nav.navigate('Login')} style={{ marginTop: 8 }} />
+              </View>
             )}
           </View>
           {isSelf ? (
@@ -192,11 +199,11 @@ export default function ProfileScreen({ userIdOverride }: { userIdOverride?: str
               {!profile.emailVerified || !profile.phoneVerified ? <Button title="Verify email / phone" icon="shield-checkmark-outline" onPress={() => nav.navigate('Verify')} style={{ marginTop: 8 }} /> : null}
               {me?.role === 'admin' ? <Button title="Admin panel" variant="danger" icon="construct-outline" onPress={() => nav.navigate('Admin')} style={{ marginTop: 8 }} /> : null}
             </>
-          ) : (
+          ) : me ? (
             <Pressable onPress={() => nav.navigate('Report', { userId: profile.id, name: profile.name })} style={{ marginTop: 12, alignItems: 'center' }}>
               <Text style={{ color: colors.muted, fontSize: 12 }}>Report this user</Text>
             </Pressable>
-          )}
+          ) : null}
         </View>
 
         <View style={{ flexDirection: 'row', backgroundColor: '#fff', borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border }}>
@@ -239,7 +246,7 @@ export default function ProfileScreen({ userIdOverride }: { userIdOverride?: str
                       <Chip key={p.key} label={`${formatRate(s.rates[p.key]!, s.currency)} / ${p.unit}`} />
                     ))}
                   </View>
-                  {!isSelf && hireable ? <Button title={`Hire as ${s.name}`} onPress={() => nav.navigate('Hire', { providerId: profile.id, skillId: s._id })} style={{ marginTop: 6 }} /> : null}
+                  {!isSelf && me && hireable ? <Button title={`Hire as ${s.name}`} onPress={() => nav.navigate('Hire', { providerId: profile.id, skillId: s._id })} style={{ marginTop: 6 }} /> : null}
                 </Card>
               ))
             ) : (

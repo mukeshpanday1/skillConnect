@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { User, publicUser } from '../models/User.js';
-import { requireAuth } from '../middleware/auth.js';
+import { optionalAuth } from '../middleware/auth.js';
 import { CATEGORIES } from '../constants.js';
 import { escapeRegex, haversineKm, parseLatLng, str } from '../utils.js';
 
 const router = Router();
-router.use(requireAuth);
+router.use(optionalAuth);
 
 router.get('/categories', (_req, res) => res.json({ categories: CATEGORIES }));
 
@@ -35,7 +35,7 @@ router.get('/', async (req, res) => {
   const radiusKm = Math.min(500, Math.max(1, Number(req.query.radiusKm) || 25));
 
   const and = [{ isActive: true, 'skills.0': { $exists: true } }];
-  if (req.query.excludeSelf !== '0') and.push({ _id: { $ne: req.user._id } });
+  if (req.user && req.query.excludeSelf !== '0') and.push({ _id: { $ne: req.user._id } });
 
   // Every word must match the name, city, skill or category, e.g. "driver delhi".
   for (const token of q.split(/\s+/).filter(Boolean).slice(0, 5)) {
@@ -50,6 +50,7 @@ router.get('/', async (req, res) => {
   const withDistance = (u) => {
     const out = publicUser(u);
     out.distanceKm = ll && out.coords ? Math.round(haversineKm(ll.lat, ll.lng, out.coords.lat, out.coords.lng) * 10) / 10 : null;
+    if (!req.user) out.coords = null;
     return out;
   };
 

@@ -38,19 +38,31 @@ const ICONS: Record<keyof TabParamList, [keyof typeof Ionicons.glyphMap, keyof t
 };
 
 function Tabs() {
+  const { guestMode } = useAuth();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.muted,
+        tabBarStyle: { height: 66, paddingTop: 7, paddingBottom: 8, borderTopColor: colors.border, backgroundColor: '#fff' },
         tabBarIcon: ({ focused, color, size }) => <Ionicons name={ICONS[route.name][focused ? 0 : 1]} size={size} color={color} />,
       })}
     >
-      <Tab.Screen name="Feed" component={FeedScreen} options={{ title: 'Home' }} />
-      <Tab.Screen name="Explore" component={ExploreScreen} />
-      <Tab.Screen name="Bookings" component={BookingsScreen} />
-      <Tab.Screen name="Messages" component={ChatsScreen} />
-      <Tab.Screen name="Me" component={MyProfile} options={{ title: 'Profile' }} />
+      {guestMode ? (
+        <>
+          <Tab.Screen name="Explore" component={ExploreScreen} />
+          <Tab.Screen name="Feed" component={FeedScreen} options={{ title: 'Community' }} />
+        </>
+      ) : (
+        <>
+          <Tab.Screen name="Feed" component={FeedScreen} options={{ title: 'Home' }} />
+          <Tab.Screen name="Explore" component={ExploreScreen} />
+          <Tab.Screen name="Bookings" component={BookingsScreen} />
+          <Tab.Screen name="Messages" component={ChatsScreen} />
+          <Tab.Screen name="Me" component={MyProfile} options={{ title: 'Profile' }} />
+        </>
+      )}
     </Tab.Navigator>
   );
 }
@@ -63,17 +75,27 @@ function MyProfile() {
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.bg, primary: colors.primary } };
 
 export default function Navigation() {
-  const { user, loading } = useAuth();
+  const { user, loading, guestMode } = useAuth();
   if (loading) return <Loading />;
   return (
     <NavigationContainer theme={theme}>
-      <Stack.Navigator screenOptions={{ headerTintColor: colors.text, headerBackTitle: 'Back' }}>
+      <Stack.Navigator key={user ? 'member' : guestMode ? 'guest' : 'visitor'} screenOptions={{ headerTintColor: colors.text, headerBackTitle: 'Back' }}>
         {!user ? (
-          <>
-            <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="Register" component={RegisterScreen} options={{ title: 'Create account' }} />
-            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ title: 'Reset password' }} />
-          </>
+          guestMode ? (
+            <>
+              <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />
+              <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Profile' }} />
+              <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+              <Stack.Screen name="Register" component={RegisterScreen} options={{ title: 'Create account' }} />
+              <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ title: 'Reset password' }} />
+            </>
+          ) : (
+            <>
+              <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+              <Stack.Screen name="Register" component={RegisterScreen} options={{ title: 'Create account' }} />
+              <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ title: 'Reset password' }} />
+            </>
+          )
         ) : (
           <>
             <Stack.Screen name="Tabs" component={Tabs} options={{ headerShown: false }} />

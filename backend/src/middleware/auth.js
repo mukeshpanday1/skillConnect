@@ -7,10 +7,7 @@ export const signToken = (userId) => jwt.sign({ sub: String(userId) }, config.jw
 
 export const verifyToken = (token) => jwt.verify(token, config.jwtSecret);
 
-export async function requireAuth(req, _res, next) {
-  const header = req.headers.authorization || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
-  if (!token) throw new HttpError(401, 'Authentication required');
+async function findTokenUser(token) {
   let payload;
   try {
     payload = verifyToken(token);
@@ -19,6 +16,20 @@ export async function requireAuth(req, _res, next) {
   }
   const user = await User.findById(payload.sub);
   if (!user || !user.isActive) throw new HttpError(401, 'Account not found');
-  req.user = user;
+  return user;
+}
+
+export async function requireAuth(req, _res, next) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) throw new HttpError(401, 'Authentication required');
+  req.user = await findTokenUser(token);
+  next();
+}
+
+export async function optionalAuth(req, _res, next) {
+  const header = req.headers.authorization || '';
+  if (!header.startsWith('Bearer ')) return next();
+  req.user = await findTokenUser(header.slice(7));
   next();
 }

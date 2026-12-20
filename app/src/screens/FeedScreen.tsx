@@ -14,10 +14,11 @@ import { useSocketEvent } from '../realtime';
 
 export function PostCard({ post, onLike }: { post: Post; onLike: (p: Post) => void }) {
   const nav = useNav();
+  const { user } = useAuth();
   const { width } = useWindowDimensions();
   const size = Math.min(width, 560);
   return (
-    <View style={{ backgroundColor: '#fff', marginBottom: 14, alignSelf: 'center', width: size, borderRadius: 4 }}>
+    <View style={{ backgroundColor: '#fff', marginBottom: 14, alignSelf: 'center', width: size, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
       <Pressable onPress={() => nav.navigate('Profile', { userId: post.author.id })} style={{ flexDirection: 'row', alignItems: 'center', padding: 12 }}>
         <View>
           <Avatar uri={post.author.avatar} name={post.author.name} size={40} />
@@ -31,7 +32,7 @@ export function PostCard({ post, onLike }: { post: Post; onLike: (p: Post) => vo
             {[post.author.city, post.skillTag].filter(Boolean).join(' · ') || timeAgo(post.createdAt)}
           </Text>
         </View>
-        <Button title="Hire" onPress={() => nav.navigate('Hire', { providerId: post.author.id })} style={{ paddingVertical: 7, paddingHorizontal: 14 }} />
+        <Button title="View profile" onPress={() => nav.navigate('Profile', { userId: post.author.id })} variant="outline" style={{ minHeight: 38, paddingVertical: 6, paddingHorizontal: 12 }} />
       </Pressable>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
         {post.images.map((uri) => (
@@ -39,9 +40,10 @@ export function PostCard({ post, onLike }: { post: Post; onLike: (p: Post) => vo
         ))}
       </ScrollView>
       <View style={{ padding: 12 }}>
-        <Pressable onPress={() => onLike(post)} style={{ flexDirection: 'row', alignItems: 'center' }} hitSlop={8}>
+        <Pressable onPress={() => (user ? onLike(post) : nav.navigate('Login'))} style={{ flexDirection: 'row', alignItems: 'center' }} hitSlop={8}>
           <Ionicons name={post.liked ? 'heart' : 'heart-outline'} size={26} color={post.liked ? '#ef4444' : colors.text} />
           <Text style={{ marginLeft: 6, fontWeight: '600' }}>{post.likeCount}</Text>
+          {!user ? <Text style={{ marginLeft: 8, color: colors.muted, fontSize: 12 }}>Sign in to like</Text> : null}
           <Text style={{ marginLeft: 'auto', color: colors.muted, fontSize: 12 }}>{timeAgo(post.createdAt)}</Text>
         </Pressable>
         {post.caption ? (
@@ -57,7 +59,7 @@ export function PostCard({ post, onLike }: { post: Post; onLike: (p: Post) => vo
 
 export default function FeedScreen() {
   const nav = useNav();
-  const { user } = useAuth();
+  const { user, guestMode } = useAuth();
   const insets = useSafeAreaInsets();
   const [posts, setPosts] = useState<Post[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -90,7 +92,7 @@ export default function FeedScreen() {
   useFocusEffect(
     useCallback(() => {
       load(true);
-      loadUnread();
+      if (user) loadUnread();
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
   );
@@ -107,27 +109,28 @@ export default function FeedScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ paddingTop: insets.top + 6, paddingBottom: 10, paddingHorizontal: 16, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: colors.border }}>
-        <Text style={{ fontSize: 24, fontWeight: '900', color: colors.primary, flex: 1 }}>SkillConnect</Text>
-        <Pressable onPress={() => nav.navigate('CreatePost')} hitSlop={8} style={{ marginRight: 18 }}>
-          <Ionicons name="add-circle-outline" size={28} color={colors.text} />
-        </Pressable>
-        <Pressable
-          onPress={() => {
-            setUnread(0);
-            nav.navigate('Notifications');
-          }}
-          hitSlop={8}
-        >
-          <Ionicons name="notifications-outline" size={26} color={colors.text} />
-          {unread > 0 ? (
-            <View style={{ position: 'absolute', right: -6, top: -4, backgroundColor: colors.danger, borderRadius: 9, minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}>
-              <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{unread > 99 ? '99+' : unread}</Text>
-            </View>
-          ) : null}
-        </Pressable>
+      <View style={{ paddingTop: insets.top + 8, paddingBottom: 12, paddingHorizontal: 16, backgroundColor: '#fff', flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderColor: colors.border }}>
+        <View style={{ flex: 1 }}>
+          <Text style={{ fontSize: 22, fontWeight: '900', color: colors.text }}>{guestMode ? 'The community' : 'SkillConnect'}</Text>
+          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 1 }}>{guestMode ? 'Good work, shared with the world' : 'People, skills and stories'}</Text>
+        </View>
+        {user ? (
+          <>
+            <Pressable onPress={() => nav.navigate('CreatePost')} hitSlop={8} style={{ marginRight: 18 }}>
+              <Ionicons name="add-circle-outline" size={28} color={colors.text} />
+            </Pressable>
+            <Pressable onPress={() => { setUnread(0); nav.navigate('Notifications'); }} hitSlop={8}>
+              <Ionicons name="notifications-outline" size={26} color={colors.text} />
+              {unread > 0 ? (
+                <View style={{ position: 'absolute', right: -6, top: -4, backgroundColor: colors.danger, borderRadius: 9, minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 }}>
+                  <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{unread > 99 ? '99+' : unread}</Text>
+                </View>
+              ) : null}
+            </Pressable>
+          </>
+        ) : <Button title="Sign in" onPress={() => nav.navigate('Login')} variant="outline" style={{ minHeight: 40, paddingVertical: 8, paddingHorizontal: 12 }} />}
       </View>
-      {!user?.emailVerified ? (
+      {user && !user.emailVerified ? (
         <Pressable onPress={() => nav.navigate('Verify')} style={{ backgroundColor: '#fef3c7', paddingVertical: 8, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center' }}>
           <Ionicons name="shield-outline" size={16} color="#b45309" />
           <Text style={{ color: '#b45309', fontWeight: '700', marginLeft: 6, flex: 1 }}>Verify your email to hire people and build trust</Text>
