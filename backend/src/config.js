@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import path from 'path';
 
 const env = process.env;
 const port = Number(env.PORT) || 4000;
@@ -26,7 +27,8 @@ export const config = {
   port,
   nodeEnv,
   isProd: nodeEnv === 'production',
-  mongoUri: env.MONGODB_URI || 'mongodb://127.0.0.1:27017/skillconnect',
+  excelFile: path.resolve(env.EXCEL_FILE || 'data/skillconnect.xlsx'),
+  mediaDir: path.resolve(env.MEDIA_DIR || 'data/media'),
   jwtSecret: env.JWT_SECRET || 'dev-only-secret-change-me',
   publicUrl: (env.PUBLIC_URL || env.RENDER_EXTERNAL_URL || `http://localhost:${port}`).replace(/\/$/, ''),
   corsOrigins: (env.CORS_ORIGINS || '*').split(',').map((s) => s.trim()).filter(Boolean),

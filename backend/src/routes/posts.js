@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import mongoose from 'mongoose';
+import { isValidObjectId } from '../store/excelStore.js';
 import { Post } from '../models/Post.js';
 import { requireAuth } from '../middleware/auth.js';
 import { HttpError, str } from '../utils.js';
@@ -24,7 +24,7 @@ const shape = (p, me) => ({
 router.get('/', async (req, res) => {
   const filter = {};
   if (req.query.author) {
-    if (!mongoose.isValidObjectId(req.query.author)) throw new HttpError(400, 'Invalid author');
+    if (!isValidObjectId(req.query.author)) throw new HttpError(400, 'Invalid author');
     filter.author = req.query.author;
   }
   if (req.query.cursor) {
@@ -53,7 +53,7 @@ router.post('/', async (req, res) => {
 });
 
 router.post('/:id/like', async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Post not found');
+  if (!isValidObjectId(req.params.id)) throw new HttpError(404, 'Post not found');
   const me = req.user._id;
   let post = await Post.findOneAndUpdate({ _id: req.params.id, likes: { $ne: me } }, { $addToSet: { likes: me }, $inc: { likeCount: 1 } }, { new: true });
   if (!post) {
@@ -64,7 +64,7 @@ router.post('/:id/like', async (req, res) => {
 });
 
 router.delete('/:id', async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Post not found');
+  if (!isValidObjectId(req.params.id)) throw new HttpError(404, 'Post not found');
   const r = await Post.deleteOne({ _id: req.params.id, author: req.user._id });
   if (!r.deletedCount) throw new HttpError(404, 'Post not found');
   res.json({ ok: true });

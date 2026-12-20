@@ -4,7 +4,7 @@ import { Review } from '../models/Review.js';
 import { requireAuth } from '../middleware/auth.js';
 import { PLANS, CURRENCIES, STATUSES } from '../constants.js';
 import { HttpError, str, parseLatLng, toPoint } from '../utils.js';
-import mongoose from 'mongoose';
+import { isValidObjectId, newObjectId } from '../store/excelStore.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -28,7 +28,7 @@ function cleanSkill(s) {
     currency,
     rates,
   };
-  if (s._id && mongoose.isValidObjectId(s._id)) out._id = s._id;
+  out._id = isValidObjectId(s?._id) ? s._id : newObjectId();
   return out;
 }
 
@@ -79,14 +79,14 @@ router.post('/me/push-token', async (req, res) => {
 });
 
 router.get('/:id', async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');
+  if (!isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');
   const user = await User.findOne({ _id: req.params.id, isActive: true });
   if (!user) throw new HttpError(404, 'User not found');
   res.json({ user: publicUser(user), isSelf: String(user._id) === String(req.user._id) });
 });
 
 router.get('/:id/reviews', async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');
+  if (!isValidObjectId(req.params.id)) throw new HttpError(404, 'User not found');
   const page = Math.max(1, Number(req.query.page) || 1);
   const reviews = await Review.find({ provider: req.params.id, direction: { $ne: 'provider_to_client' } })
     .sort({ createdAt: -1 })

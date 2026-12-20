@@ -1,44 +1,24 @@
-import mongoose from 'mongoose';
+import { createModel } from '../store/excelStore.js';
 
-const { Schema } = mongoose;
-
-// Signed amounts: earnings are positive, payouts and reversals negative.
-const ledgerSchema = new Schema(
-  {
-    user: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    kind: { type: String, enum: ['earning', 'payout', 'payout_refund', 'reversal'], required: true },
-    currency: { type: String, required: true },
-    amountMinor: { type: Number, required: true },
-    booking: { type: Schema.Types.ObjectId, ref: 'Booking' },
-    payout: { type: Schema.Types.ObjectId, ref: 'PayoutRequest' },
-    availableAt: { type: Date, default: Date.now },
-    // True while a complaint is open on the booking.
-    held: { type: Boolean, default: false },
-    note: { type: String, default: '' },
-  },
-  { timestamps: true }
-);
-
-ledgerSchema.index({ booking: 1, kind: 1 }, { unique: true, partialFilterExpression: { kind: 'earning' } });
-
-export const LedgerEntry = mongoose.model('LedgerEntry', ledgerSchema);
+export const LedgerEntry = createModel('Ledger', {
+  refs: { user: 'Users', booking: 'Bookings', payout: 'PayoutRequests' },
+  defaults: { availableAt: () => new Date(), held: false, note: '' },
+});
 
 export async function balancesFor(userId) {
   const now = new Date();
-  const rows = await LedgerEntry.aggregate([
-    { $match: { user: new mongoose.Types.ObjectId(String(userId)) } },
-    {
-      $group: {
-        _id: '$currency',
-        availableMinor: { $sum: { $cond: [{ $and: [{ $lte: ['$availableAt', now] }, { $ne: ['$held', true] }] }, '$amountMinor', 0] } },
-        pendingMinor: { $sum: { $cond: [{ $or: [{ $gt: ['$availableAt', now] }, { $eq: ['$held', true] }] }, '$amountMinor', 0] } },
-      },
-    },
-  ]);
-  return rows.map((r) => ({ currency: r._id, availableMinor: r.availableMinor, pendingMinor: r.pendingMinor }));
+  const entries = await LedgerEntry.find({ user: String(userId) });
+  const balances = new Map();
+  for (const entry of entries) {
+    const balance = balances.get(entry.currency) || { currency: entry.currency, availableMinor: 0, pendingMinor: 0 };
+    if (entry.availableAt <= now && entry.held !== true) balance.availableMinor += entry.amountMinor;
+    else balance.pendingMinor += entry.amountMinor;
+    balances.set(entry.currency, balance);
+  }
+  return [...balances.values()];
 }
 
 export async function availableFor(userId, currency) {
-  const b = (await balancesFor(userId)).find((x) => x.currency === currency);
-  return b ? b.availableMinor : 0;
+  const balance = (await balancesFor(userId)).find((item) => item.currency === currency);
+  return balance ? balance.availableMinor : 0;
 }

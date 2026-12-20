@@ -1,49 +1,25 @@
-import mongoose from 'mongoose';
-import { pointSchema } from './User.js';
-import { PLANS, BOOKING_STATUS } from '../constants.js';
+import { createModel } from '../store/excelStore.js';
+import { BOOKING_STATUS } from '../constants.js';
 
-const { Schema } = mongoose;
-
-const bookingSchema = new Schema(
-  {
-    client: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    provider: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    skill: {
-      skillId: Schema.Types.ObjectId,
-      name: String,
-      category: String,
-    },
-    plan: { type: String, enum: PLANS, required: true },
-    quantity: { type: Number, min: 1, max: 1000, default: 1 },
-    currency: { type: String, required: true },
-    unitPriceMinor: { type: Number, required: true },
-    amountMinor: { type: Number, required: true },
-    platformFeeMinor: { type: Number, default: 0 },
-    providerEarningMinor: { type: Number, default: 0 },
-    scheduledFor: { type: Date, default: Date.now },
-    notes: { type: String, default: '', maxlength: 500 },
-    location: { type: pointSchema, default: undefined },
-    address: { type: String, default: '', maxlength: 300 },
-    status: { type: String, enum: Object.values(BOOKING_STATUS), default: BOOKING_STATUS.PENDING_PAYMENT, index: true },
-    startOtp: { type: String, default: '' },
-    endOtp: { type: String, default: '' },
-    otpAttempts: { type: Number, default: 0 },
-    startedAt: Date,
-    endedAt: Date,
-    cancelledAt: Date,
-    cancelledBy: { type: Schema.Types.ObjectId, ref: 'User' },
-    cancelReason: { type: String, default: '' },
-    payment: { type: Schema.Types.ObjectId, ref: 'Payment' },
-    reviewed: { type: Boolean, default: false },
-    clientReviewed: { type: Boolean, default: false },
-    disputeOpen: { type: Boolean, default: false },
-    providerLocation: { type: pointSchema, default: undefined },
-    providerLocationAt: Date,
+export const Booking = createModel('Bookings', {
+  refs: { client: 'Users', provider: 'Users', payment: 'Payments' },
+  defaults: {
+    quantity: 1,
+    platformFeeMinor: 0,
+    providerEarningMinor: 0,
+    scheduledFor: () => new Date(),
+    notes: '',
+    address: '',
+    status: BOOKING_STATUS.PENDING_PAYMENT,
+    startOtp: '',
+    endOtp: '',
+    otpAttempts: 0,
+    cancelReason: '',
+    reviewed: false,
+    clientReviewed: false,
+    disputeOpen: false,
   },
-  { timestamps: true }
-);
-
-export const Booking = mongoose.model('Booking', bookingSchema);
+});
 
 const CONTACT_VISIBLE = [BOOKING_STATUS.CONFIRMED, BOOKING_STATUS.IN_PROGRESS];
 
@@ -97,7 +73,6 @@ export function serializeBooking(b, viewerId) {
     disputeOpen: o.disputeOpen,
     createdAt: o.createdAt,
   };
-  // Live position is only shared with the person who hired, and only while the job is active.
   if (isClient && showPhone && o.providerLocation?.coordinates) {
     out.providerLocation = {
       lat: o.providerLocation.coordinates[1],

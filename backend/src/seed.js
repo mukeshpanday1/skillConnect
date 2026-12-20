@@ -1,6 +1,5 @@
 import bcrypt from 'bcryptjs';
-import mongoose from 'mongoose';
-import { config } from './config.js';
+import { initializeExcelStore, newObjectId } from './store/excelStore.js';
 import { User } from './models/User.js';
 
 const people = [
@@ -13,7 +12,7 @@ const people = [
   { name: 'Vikas Painter', city: 'Mumbai', coords: [72.88, 19.08], skill: 'Painter', category: 'Home Services', rates: { hourly: 200, daily: 1200 }, rating: [4.0, 18] },
 ];
 
-await mongoose.connect(config.mongoUri);
+await initializeExcelStore();
 const password = await bcrypt.hash('Password123', 11);
 
 for (const [i, p] of people.entries()) {
@@ -30,7 +29,7 @@ for (const [i, p] of people.entries()) {
     country: 'India',
     bio: `Experienced ${p.skill} available for hire.`,
     location: { type: 'Point', coordinates: p.coords },
-    skills: [{ name: p.skill, category: p.category, experienceYears: 5, currency: 'INR', rates: p.rates }],
+    skills: [{ _id: newObjectId(), name: p.skill, category: p.category, experienceYears: 5, currency: 'INR', rates: p.rates }],
     ratingCount: count,
     ratingSum: avg * count,
     ratingAvg: avg,
@@ -39,4 +38,3 @@ for (const [i, p] of people.entries()) {
   });
 }
 console.log('Seeded demo providers (password: Password123)');
-await mongoose.disconnect();

@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { Router } from 'express';
-import mongoose from 'mongoose';
+import { isValidObjectId } from '../store/excelStore.js';
 import { Booking } from '../models/Booking.js';
 import { Payment } from '../models/Payment.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -12,7 +12,7 @@ import { config } from '../config.js';
 const router = Router();
 
 async function ownPendingBooking(bookingId, user) {
-  if (!mongoose.isValidObjectId(bookingId)) throw new HttpError(404, 'Booking not found');
+  if (!isValidObjectId(bookingId)) throw new HttpError(404, 'Booking not found');
   const booking = await Booking.findOne({ _id: bookingId, client: user._id });
   if (!booking) throw new HttpError(404, 'Booking not found');
   if (booking.status !== BOOKING_STATUS.PENDING_PAYMENT) throw new HttpError(409, 'Booking is already paid or closed');
@@ -32,7 +32,7 @@ router.post('/checkout', requireAuth, async (req, res) => {
 
 // Mobile/web apps poll this while the hosted payment page is open.
 router.get('/:id/status', requireAuth, async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Payment not found');
+  if (!isValidObjectId(req.params.id)) throw new HttpError(404, 'Payment not found');
   const payment = await Payment.findOne({ _id: req.params.id, client: req.user._id });
   if (!payment) throw new HttpError(404, 'Payment not found');
   res.json({ status: payment.status });

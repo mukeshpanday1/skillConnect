@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import mongoose from 'mongoose';
+import { isValidObjectId } from '../store/excelStore.js';
 import { Notification } from '../models/Notification.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -22,7 +22,7 @@ router.post('/read', async (req, res) => {
 });
 
 router.post('/:id/read', async (req, res) => {
-  if (mongoose.isValidObjectId(req.params.id)) {
+  if (isValidObjectId(req.params.id)) {
     await Notification.updateOne({ _id: req.params.id, user: req.user._id }, { readAt: new Date() });
   }
   res.json({ ok: true });

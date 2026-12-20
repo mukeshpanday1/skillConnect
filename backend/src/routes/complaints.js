@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import mongoose from 'mongoose';
+import { isValidObjectId, newObjectId } from '../store/excelStore.js';
 import { Complaint, COMPLAINT_CATEGORIES } from '../models/Complaint.js';
 import { Booking } from '../models/Booking.js';
 import { User } from '../models/User.js';
@@ -37,7 +37,7 @@ router.post('/', async (req, res) => {
   let booking = null;
 
   if (req.body.bookingId) {
-    if (!mongoose.isValidObjectId(req.body.bookingId)) throw new HttpError(404, 'Booking not found');
+    if (!isValidObjectId(req.body.bookingId)) throw new HttpError(404, 'Booking not found');
     booking = await Booking.findById(req.body.bookingId);
     const me = String(req.user._id);
     if (!booking || ![String(booking.client), String(booking.provider)].includes(me)) throw new HttpError(404, 'Booking not found');
@@ -46,7 +46,7 @@ router.post('/', async (req, res) => {
     type = 'dispute';
     againstId = String(booking.client) === me ? booking.provider : booking.client;
   }
-  if (!mongoose.isValidObjectId(againstId)) throw new HttpError(400, 'Choose who the complaint is about');
+  if (!isValidObjectId(againstId)) throw new HttpError(400, 'Choose who the complaint is about');
   if (String(againstId) === String(req.user._id)) throw new HttpError(400, 'You cannot report yourself');
   const against = await User.findById(againstId).select('name');
   if (!against) throw new HttpError(404, 'User not found');
@@ -76,7 +76,7 @@ router.get('/mine', async (req, res) => {
 });
 
 async function loadMine(id, user) {
-  if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'Complaint not found');
+  if (!isValidObjectId(id)) throw new HttpError(404, 'Complaint not found');
   const c = await Complaint.findById(id).populate('raisedBy against', 'name');
   const me = String(user._id);
   const involved = c && (String(c.raisedBy._id) === me || (c.type === 'dispute' && String(c.against._id) === me));
@@ -93,7 +93,7 @@ router.post('/:id/reply', async (req, res) => {
   if (c.status !== 'open') throw new HttpError(409, 'This complaint is closed');
   const text = str(req.body.text, 1000);
   if (!text) throw new HttpError(400, 'Message is empty');
-  c.messages.push({ from: req.user._id, isAdmin: req.user.role === 'admin', text });
+  c.messages.push({ _id: newObjectId(), from: req.user._id, isAdmin: req.user.role === 'admin', text, createdAt: new Date() });
   await c.save();
   const others = [String(c.raisedBy._id), String(c.against._id)].filter((id) => id !== String(req.user._id));
   await Promise.all(

@@ -46,10 +46,6 @@ router.get('/', async (req, res) => {
   if (req.query.availableOnly === '1') and.push({ status: 'available' });
   const minRating = Number(req.query.minRating);
   if (minRating > 0) and.push({ ratingAvg: { $gte: minRating } });
-  if (ll) {
-    and.push({ location: { $geoWithin: { $centerSphere: [[ll.lng, ll.lat], radiusKm / 6378.1] } } });
-  }
-
   const filter = { $and: and };
   const withDistance = (u) => {
     const out = publicUser(u);
@@ -57,20 +53,12 @@ router.get('/', async (req, res) => {
     return out;
   };
 
-  let users;
-  if (sort === 'nearby' && ll) {
-    const all = await User.find(filter).limit(300);
-    users = all
-      .map(withDistance)
-      .sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9))
-      .slice((page - 1) * limit, page * limit);
-  } else {
-    const docs = await User.find(filter)
-      .sort({ ratingScore: -1, ratingCount: -1, completedJobs: -1 })
-      .skip((page - 1) * limit)
-      .limit(limit);
-    users = docs.map(withDistance);
-  }
+  const docs = await User.find(filter);
+  const results = docs.map(withDistance).filter((user) => !ll || (user.distanceKm != null && user.distanceKm <= radiusKm));
+  results.sort((a, b) => sort === 'nearby' && ll
+    ? (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9)
+    : b.ratingScore - a.ratingScore || b.ratingCount - a.ratingCount || b.completedJobs - a.completedJobs);
+  const users = results.slice((page - 1) * limit, page * limit);
   res.json({ users, page });
 });
 

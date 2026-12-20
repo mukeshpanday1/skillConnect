@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import mongoose from 'mongoose';
+import { isValidObjectId } from '../store/excelStore.js';
 import { Booking, serializeBooking } from '../models/Booking.js';
 import { Payment } from '../models/Payment.js';
 import { Review } from '../models/Review.js';
@@ -20,7 +20,7 @@ const POPULATE = 'name avatar city ratingAvg ratingCount phone';
 const MAX_OTP_ATTEMPTS = 5;
 
 async function loadForParticipant(id, userId) {
-  if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'Booking not found');
+  if (!isValidObjectId(id)) throw new HttpError(404, 'Booking not found');
   const b = await Booking.findById(id).populate('client provider', POPULATE);
   if (!b) throw new HttpError(404, 'Booking not found');
   const uid = String(userId);
@@ -44,7 +44,7 @@ router.post('/', async (req, res) => {
   const { providerId, skillId } = req.body;
   const plan = String(req.body.plan);
   if (!PLANS.includes(plan)) throw new HttpError(400, 'Choose hourly, daily, monthly or yearly');
-  if (!mongoose.isValidObjectId(providerId)) throw new HttpError(400, 'Invalid provider');
+  if (!isValidObjectId(providerId)) throw new HttpError(400, 'Invalid provider');
   if (String(providerId) === String(req.user._id)) throw new HttpError(400, 'You cannot hire yourself');
   const quantity = Math.floor(Number(req.body.quantity) || 1);
   if (quantity < 1 || quantity > 1000) throw new HttpError(400, 'Invalid quantity');
@@ -54,7 +54,7 @@ router.post('/', async (req, res) => {
   if (!HIREABLE_STATUSES.includes(provider.status)) {
     throw new HttpError(409, 'This person is not accepting work right now');
   }
-  const skill = provider.skills.id(skillId);
+  const skill = provider.skills.find((item) => String(item._id) === String(skillId));
   if (!skill) throw new HttpError(404, 'Skill not found');
   const rate = skill.rates?.[plan];
   if (!rate) throw new HttpError(400, `${skill.name} is not offered on a ${plan} basis`);
@@ -216,16 +216,13 @@ router.post('/:id/review', async (req, res) => {
     comment: str(req.body.comment, 1000),
   });
   await Booking.updateOne({ _id: b._id }, { reviewed: true });
-  // Atomic recalculation; 3.5 x 5 acts as the prior for the Bayesian score.
-  await User.updateOne({ _id: b.provider._id }, [
-    { $set: { ratingSum: { $add: ['$ratingSum', rating] }, ratingCount: { $add: ['$ratingCount', 1] } } },
-    {
-      $set: {
-        ratingAvg: { $round: [{ $divide: ['$ratingSum', '$ratingCount'] }, 2] },
-        ratingScore: { $divide: [{ $add: ['$ratingSum', 17.5] }, { $add: ['$ratingCount', 5] }] },
-      },
-    },
-  ]);
+  // 3.5 x 5 acts as the prior for the Bayesian score.
+  const provider = await User.findById(b.provider._id);
+  provider.ratingSum += rating;
+  provider.ratingCount += 1;
+  provider.ratingAvg = Math.round((provider.ratingSum / provider.ratingCount) * 100) / 100;
+  provider.ratingScore = (provider.ratingSum + 17.5) / (provider.ratingCount + 5);
+  await provider.save();
   await notify(b.provider._id, {
     type: 'review',
     title: `New ${rating}-star review`,
@@ -254,10 +251,11 @@ router.post('/:id/review-client', async (req, res) => {
     comment: str(req.body.comment, 1000),
   });
   await Booking.updateOne({ _id: b._id }, { clientReviewed: true });
-  await User.updateOne({ _id: b.client._id }, [
-    { $set: { clientRatingSum: { $add: ['$clientRatingSum', rating] }, clientRatingCount: { $add: ['$clientRatingCount', 1] } } },
-    { $set: { clientRatingAvg: { $round: [{ $divide: ['$clientRatingSum', '$clientRatingCount'] }, 2] } } },
-  ]);
+  const client = await User.findById(b.client._id);
+  client.clientRatingSum += rating;
+  client.clientRatingCount += 1;
+  client.clientRatingAvg = Math.round((client.clientRatingSum / client.clientRatingCount) * 100) / 100;
+  await client.save();
   await notify(b.client._id, {
     type: 'review',
     title: `${b.provider.name} rated you ${rating} stars`,

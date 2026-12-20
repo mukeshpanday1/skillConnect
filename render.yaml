@@ -32,8 +32,6 @@ services:
         sync: false
       - key: TWILIO_FROM
         sync: false
-      - key: MONGODB_URI
-        sync: false
       - key: PLATFORM_FEE_PERCENT
         value: "10"
       - key: ALLOW_DEMO_PAYMENTS

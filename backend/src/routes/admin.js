@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import mongoose from 'mongoose';
+import { isValidObjectId } from '../store/excelStore.js';
 import { User } from '../models/User.js';
 import { Booking } from '../models/Booking.js';
 import { Payment } from '../models/Payment.js';
@@ -21,28 +21,35 @@ router.use(requireAuth, (req, _res, next) => {
 });
 
 const oid = (id) => {
-  if (!mongoose.isValidObjectId(id)) throw new HttpError(404, 'Not found');
+  if (!isValidObjectId(id)) throw new HttpError(404, 'Not found');
   return id;
 };
 
 router.get('/stats', async (_req, res) => {
-  const [users, providers, bookingsByStatus, money, openComplaints, pendingKyc, pendingPayouts] = await Promise.all([
+  const [users, providers, bookings, openComplaints, pendingKyc, pendingPayouts] = await Promise.all([
     User.countDocuments({ isActive: true }),
     User.countDocuments({ isActive: true, 'skills.0': { $exists: true } }),
-    Booking.aggregate([{ $group: { _id: '$status', count: { $sum: 1 } } }]),
-    Booking.aggregate([
-      { $match: { status: S.COMPLETED } },
-      { $group: { _id: '$currency', gmvMinor: { $sum: '$amountMinor' }, feesMinor: { $sum: '$platformFeeMinor' } } },
-    ]),
+    Booking.find({}),
     Complaint.countDocuments({ status: 'open' }),
     User.countDocuments({ 'kyc.status': 'pending' }),
     PayoutRequest.countDocuments({ status: 'requested' }),
   ]);
+  const bookingsByStatus = new Map();
+  const money = new Map();
+  for (const booking of bookings) {
+    bookingsByStatus.set(booking.status, (bookingsByStatus.get(booking.status) || 0) + 1);
+    if (booking.status === S.COMPLETED) {
+      const totals = money.get(booking.currency) || { _id: booking.currency, gmvMinor: 0, feesMinor: 0 };
+      totals.gmvMinor += booking.amountMinor;
+      totals.feesMinor += booking.platformFeeMinor;
+      money.set(booking.currency, totals);
+    }
+  }
   res.json({
     users,
     providers,
-    bookings: Object.fromEntries(bookingsByStatus.map((b) => [b._id, b.count])),
-    revenue: money.map((m) => ({ currency: m._id, gmvMinor: m.gmvMinor, feesMinor: m.feesMinor })),
+    bookings: Object.fromEntries(bookingsByStatus),
+    revenue: [...money.values()].map(({ _id, ...totals }) => ({ currency: _id, ...totals })),
     openComplaints,
     pendingKyc,
     pendingPayouts,

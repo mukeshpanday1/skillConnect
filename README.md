@@ -3,9 +3,11 @@
 Instagram-style skill marketplace: people list skills with hourly/daily/monthly/yearly prices, post work photos, set an availability status, and get hired. Runs on **iOS, Android and Web** from one codebase.
 
 ```
-backend/   Node.js + Express + MongoDB (cloud: MongoDB Atlas), Socket.IO, Razorpay, Stripe, Cloudinary
+backend/   Node.js + Express + Excel workbook storage, Socket.IO, Razorpay, Stripe, Cloudinary
 app/       Expo (React Native + React Native Web) - iOS, Android and website
 ```
+
+The backend stores records in `backend/data/skillconnect.xlsx` by default and uploaded images in `backend/data/media/`. The workbook is created automatically; no database server or MongoDB connection is used. Excel storage is intended for a single local backend process, not concurrent or high-traffic production use. Back up the workbook and stop the backend before editing it in Excel. Existing MongoDB data is not automatically imported.
 
 ## Features
 
@@ -40,10 +42,10 @@ Phone numbers are private: they are only returned to the two people in an active
 | Complaints / disputes | "Report a problem" on a booking (holds the provider's earnings) or "Report this user" on a profile. Both sides can reply in a thread; an admin decides: full refund, partial refund, release to provider, or dismiss. Refunds go back through Razorpay/Stripe and the provider's earnings are adjusted |
 | Admin panel | Profile -> Admin panel (admins only): dashboard, complaints, KYC review, payouts, users (ban/unban) |
 
-Make someone an admin: set `ADMIN_EMAIL` (already `skillconnectuniverse@gmail.com` in `render.yaml`). That person signs up in the app with that email and verifies the emailed code - the account becomes admin automatically. Or, once, against any database:
+Make someone an admin: set `ADMIN_EMAIL` (already `skillconnectuniverse@gmail.com` in `render.yaml`). That person signs up in the app with that email and verifies the emailed code - the account becomes admin automatically. Or, from the `backend` directory:
 
 ```bash
-cd backend && MONGODB_URI="<your atlas string>" npm run make-admin -- you@example.com
+npm run make-admin -- you@example.com
 ```
 
 ## Run locally
@@ -58,7 +60,7 @@ npm run seed                # optional demo providers (password: Password123)
 npm run dev                 # http://localhost:4000
 ```
 
-Needs a MongoDB connection string in `MONGODB_URI` (create a free cluster on MongoDB Atlas, or run MongoDB locally).
+The backend creates the Excel workbook on first start. To change its location, set `EXCEL_FILE` in `backend/.env`; set `MEDIA_DIR` to change where uploaded image files are stored.
 
 With `ALLOW_DEMO_PAYMENTS=true` (development only) a "Demo payment" button appears so you can test the whole flow without gateway keys.
 
@@ -74,27 +76,9 @@ npm run start               # then scan the QR with Expo Go (iOS/Android)
 The app finds the backend automatically in development (same machine IP, port 4000). For a real phone set `PUBLIC_URL` in `backend/.env` to your computer's LAN IP, e.g. `http://192.168.1.10:4000`, so the payment page opens on the phone.
 For production set `EXPO_PUBLIC_API_URL=https://api.yourdomain.com` when building.
 
-## Free cloud deploy (MongoDB Atlas + Render)
+## Hosting note
 
-One free web service serves the API **and** the website (`backend/public`), so no separate frontend host is needed. Images are stored in MongoDB unless `CLOUDINARY_URL` is set.
-
-1. **Database:** create a free M0 cluster on https://cloud.mongodb.com, add a database user, allow network access `0.0.0.0/0`, copy the connection string (`mongodb+srv://...`).
-2. **Code on GitHub:** create an empty repo, then `git remote add origin <url> && git push -u origin main`.
-3. **Render:** https://render.com -> New -> Blueprint -> pick the repo (it reads `render.yaml`). Paste your Atlas string into `MONGODB_URI`. `JWT_SECRET` is generated for you; `PUBLIC_URL` is detected automatically.
-4. Open the `https://<name>.onrender.com` URL: website + API are live. Optional demo data: `cd backend && MONGODB_URI="<atlas string>" npm run seed`.
-5. After changing the app, run `scripts/build-web.sh`, commit `backend/public` and push; Render redeploys.
-
-Free tier notes: Render's free service sleeps after ~15 min idle (first request takes ~30-60 s), and Atlas M0 has 512 MB storage.
-
-## Going live worldwide
-
-1. **Database (cloud):** MongoDB Atlas -> set `MONGODB_URI`.
-2. **Images (cloud):** stored in MongoDB by default; set `CLOUDINARY_URL` (Cloudinary) for larger scale.
-3. **Backend hosting:** any Node host (Render, Railway, Fly.io, AWS...) with HTTPS. Set `NODE_ENV=production`, a long random `JWT_SECRET`, `PUBLIC_URL` (the HTTPS URL of the API), `CORS_ORIGINS` (your website origin) and `ALLOW_DEMO_PAYMENTS=false`.
-4. **Razorpay:** set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`. Add webhook `https://<api>/api/payments/razorpay/webhook` (events `payment.captured`, `order.paid`) and put its secret in `RAZORPAY_WEBHOOK_SECRET`.
-5. **Stripe:** set `STRIPE_SECRET_KEY`. Add webhook `https://<api>/api/payments/stripe/webhook` (event `checkout.session.completed`) and set `STRIPE_WEBHOOK_SECRET`.
-6. **Website:** `scripts/build-web.sh` (served by the backend), or host `app/dist` separately on Netlify/Vercel/Cloudflare Pages and set `EXPO_PUBLIC_API_URL`.
-7. **iOS / Android apps:** use EAS Build (`npx eas build -p android` / `-p ios`) with `EXPO_PUBLIC_API_URL=https://<api>` and submit to Play Store / App Store. Set the bundle id / package in `app/app.json`. Push notifications need an EAS project id.
+The workbook and uploaded files are local files. Hosts with ephemeral filesystems can erase them on restart or redeploy; multiple service instances can overwrite each other's workbook. Use this Excel-backed version for local/single-server use only, and do not deploy it for real payments or sensitive user data without durable storage and a concurrency-safe database.
 
 ## Notes and next steps
 

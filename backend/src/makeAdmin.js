@@ -1,5 +1,4 @@
-import mongoose from 'mongoose';
-import { config } from './config.js';
+import { initializeExcelStore } from './store/excelStore.js';
 import { User } from './models/User.js';
 
 // Usage: npm run make-admin -- someone@example.com
@@ -8,7 +7,6 @@ if (!email) {
   console.error('Usage: npm run make-admin -- <email>');
   process.exit(1);
 }
-await mongoose.connect(config.mongoUri);
+await initializeExcelStore();
 const r = await User.updateOne({ email }, { role: 'admin', emailVerified: true });
 console.log(r.matchedCount ? `${email} is now an admin` : `No user with email ${email}`);
-await mongoose.disconnect();
